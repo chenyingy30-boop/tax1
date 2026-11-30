@@ -355,6 +355,10 @@
             </div>
             <div id="feedbackAnalysisEditor" class="hidden flex flex-col gap-2 mt-1 rounded-xl p-1 transition">
               <textarea id="anaEditorTextarea" rows="6" placeholder="输入或补充答案解析，可直接 Ctrl+V 粘贴截图或拖拽图片到此处，按回车保存（Shift+Enter 换行）..." class="w-full min-h-[140px] max-h-[380px] resize-y px-3 py-2 text-xs sm:text-sm leading-relaxed rounded-lg border border-[#CBD6E2] bg-[#F8FAFC] text-[#0F172A] focus:outline-none focus:border-[#1E3A5F]"></textarea>
+              <div id="optAnalysisEditorWrap" class="hidden flex flex-col gap-1.5 rounded-lg border border-[#D4DEE8] bg-white/80 p-2.5">
+                <div class="text-[11px] font-semibold text-[#475569]">分选项解析 <span class="font-normal text-[#94A3B8]">（按选项内容绑定，顺序变化也不受影响，保存后自动汇总到下方解析）</span></div>
+                <div id="optAnalysisInputs" class="flex flex-col gap-1.5"></div>
+              </div>
               <div id="anaImagePreviews" class="hidden flex flex-wrap gap-2"></div>
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5">
@@ -681,6 +685,7 @@
       favorites: new Set(),
       wrongBook: new Set(),
       editedAnalysis: {},
+      editedOptionAnalysis: {},
       editedAnalysisImages: {},
       searchQuery: '',
       searchShowAllAns: false,
@@ -989,6 +994,41 @@
       } catch (e) {}
     }
 
+    const EDITED_OPT_ANA_KEY = 'tax_law_quiz_opt_ana_v1';
+    function loadEditedOptionAnalysis() {
+      try {
+        const raw = localStorage.getItem(EDITED_OPT_ANA_KEY);
+        if (raw) {
+          const obj = JSON.parse(raw);
+          if (obj && typeof obj === 'object') state.editedOptionAnalysis = obj;
+        }
+      } catch (e) {}
+    }
+    function saveEditedOptionAnalysis() {
+      try {
+        localStorage.setItem(EDITED_OPT_ANA_KEY, JSON.stringify(state.editedOptionAnalysis));
+      } catch (e) {}
+    }
+    function getOptionAnalysisSummary(q) {
+      if (!q || !Array.isArray(q.options) || q.options.length === 0) return '';
+      const map = state.editedOptionAnalysis[q.id];
+      if (!map || typeof map !== 'object') return '';
+      const lines = [];
+      q.options.forEach(opt => {
+        const note = (map[opt.text] || '').trim();
+        if (note) {
+          lines.push(`**【${opt.letter}】${opt.text}**：${note}`);
+        }
+      });
+      return lines.join('\n');
+    }
+    function getCombinedAnalysisText(q) {
+      const mainTxt = getQuestionAnalysis(q).trim();
+      const optSummary = getOptionAnalysisSummary(q);
+      if (mainTxt && optSummary) return `${mainTxt}\n\n${optSummary}`;
+      return mainTxt || optSummary;
+    }
+
     function getQuestionAnalysis(q) {
       if (!q) return '';
       if (Object.prototype.hasOwnProperty.call(state.editedAnalysis, q.id)) {
@@ -1019,7 +1059,7 @@
       view.classList.remove('hidden');
       editor.classList.add('hidden');
 
-      const txt = getQuestionAnalysis(q).trim();
+      const txt = getCombinedAnalysisText(q).trim();
       const imgs = state.editedAnalysisImages[q.id] || [];
       if (txt) {
         anaEl.innerHTML = renderAnalysisRichText(txt);
@@ -1068,19 +1108,6 @@
           buildDeck(false);
         } else {
           renderStatsAndTypes();
-      const wrongBanner = document.getElementById('wrongRedoBanner');
-      if (wrongBanner) {
-        const showWrongBanner = !state.examMode && state.typeFilters.has('wrong') && !(state.searchQuery && state.searchQuery.trim());
-        wrongBanner.classList.toggle('hidden', !showWrongBanner);
-        if (showWrongBanner) {
-          const sumEl = document.getElementById('wrongRedoSummary');
-          if (sumEl) sumEl.textContent = `当前范围共 ${state.deck.length} 道错题，可随时重置记录重复做题`;
-        }
-      }
-      const retryBtnGlobal = document.getElementById('btnRetryQuestion');
-      if (retryBtnGlobal) {
-        retryBtnGlobal.textContent = state.typeFilters.has('wrong') ? '再做一遍' : '重新选择';
-      }
           renderFavButton();
         }
       }
@@ -1124,7 +1151,7 @@
         if (part.startsWith('==') && part.endsWith('==') && part.length > 4) {
           const inner = part.slice(2, -2);
           const innerHtml = renderInlineBold(inner, searchQuery);
-          return `<mark class="bg-amber-200/90 text-[#0F172A] px-1 rounded font-semibold">${innerHtml}</mark>`;
+          return `<mark class="bg-amber-200/90 text-[#0F172A] px-1 rounded">${innerHtml}</mark>`;
         }
         return renderInlineBold(part, searchQuery);
       }).join('');
@@ -1225,7 +1252,7 @@
       let cursor = 0;
       merged.forEach(([s, e]) => {
         out += escapeHtml(text.slice(cursor, s));
-        out += '<mark class="bg-amber-200 text-[#0F172A] px-0.5 rounded font-semibold">' + escapeHtml(text.slice(s, e)) + '</mark>';
+        out += '<mark class="bg-amber-200 text-[#0F172A] px-0.5 rounded">' + escapeHtml(text.slice(s, e)) + '</mark>';
         cursor = e;
       });
       out += escapeHtml(text.slice(cursor));
@@ -1469,7 +1496,7 @@
 
     function hasQuestionAnalysis(q) {
       if (!q) return false;
-      if (getQuestionAnalysis(q).trim().length > 0) return true;
+      if (getCombinedAnalysisText(q).trim().length > 0) return true;
       if ((state.editedAnalysisImages[q.id] || []).length > 0) return true;
       if (q.type === '阅读理解' && Array.isArray(q.subQuestions)) {
         for (let i = 0; i < q.subQuestions.length; i++) {
@@ -2899,6 +2926,20 @@
     function render() {
       renderScopePanel();
       renderStatsAndTypes();
+      const wrongBanner = document.getElementById('wrongRedoBanner');
+      if (wrongBanner) {
+        const showWrongBanner = !state.examMode && state.typeFilters.has('wrong') && !(state.searchQuery && state.searchQuery.trim()) && state.deck.length > 0;
+        wrongBanner.classList.toggle('hidden', !showWrongBanner);
+        wrongBanner.style.display = showWrongBanner ? 'flex' : 'none';
+        if (showWrongBanner) {
+          const sumEl = document.getElementById('wrongRedoSummary');
+          if (sumEl) sumEl.textContent = `当前范围共 ${state.deck.length} 道错题，可随时重置记录重复做题`;
+        }
+      }
+      const retryBtnGlobal = document.getElementById('btnRetryQuestion');
+      if (retryBtnGlobal) {
+        retryBtnGlobal.textContent = state.typeFilters.has('wrong') ? '再做一遍' : '重新选择';
+      }
       renderGrid();
       if (!renderSearchResults()) {
         renderQuestion();
@@ -3574,6 +3615,7 @@
         favorites: [...state.favorites],
         wrongBook: [...state.wrongBook],
         editedAnalysis: state.editedAnalysis,
+        editedOptionAnalysis: state.editedOptionAnalysis,
         editedAnalysisImages: state.editedAnalysisImages
       };
     }
@@ -3611,6 +3653,19 @@
           }
         });
         saveEditedAnalysis();
+      }
+      if (payload.editedOptionAnalysis && typeof payload.editedOptionAnalysis === 'object') {
+        Object.entries(payload.editedOptionAnalysis).forEach(([qId, map]) => {
+          if (map && typeof map === 'object') {
+            if (!state.editedOptionAnalysis[qId]) state.editedOptionAnalysis[qId] = {};
+            Object.entries(map).forEach(([optTxt, note]) => {
+              if (typeof note === 'string' && note.trim() && !state.editedOptionAnalysis[qId][optTxt]) {
+                state.editedOptionAnalysis[qId][optTxt] = note.trim();
+              }
+            });
+          }
+        });
+        saveEditedOptionAnalysis();
       }
       saveFavorites();
       saveWrongBook();
@@ -4262,9 +4317,48 @@
       document.getElementById('feedbackAnalysisView').classList.add('hidden');
       document.getElementById('feedbackAnalysisEditor').classList.remove('hidden');
       document.getElementById('anaEditorTextarea').value = getQuestionAnalysis(q);
+      const optWrap = document.getElementById('optAnalysisEditorWrap');
+      const optInputs = document.getElementById('optAnalysisInputs');
+      if (optWrap && optInputs) {
+        if (Array.isArray(q.options) && q.options.length > 0 && q.type !== '判断题') {
+          optWrap.classList.remove('hidden');
+          optInputs.innerHTML = '';
+          const optMap = state.editedOptionAnalysis[q.id] || {};
+          q.options.forEach(opt => {
+            const row = document.createElement('div');
+            row.className = 'flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2';
+            const lbl = document.createElement('div');
+            lbl.className = 'text-xs text-[#334155] sm:w-44 shrink-0 truncate';
+            lbl.title = opt.text;
+            lbl.innerHTML = `<span class="font-bold text-[#1E3A5F]">${opt.letter}.</span> ${escapeHtml(opt.text)}`;
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.dataset.optText = opt.text;
+            inp.value = optMap[opt.text] || '';
+            inp.placeholder = `输入 ${opt.letter} 选项的解析（可选）...`;
+            inp.className = 'opt-ana-input flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-[#CBD6E2] bg-[#F8FAFC] text-[#0F172A] focus:outline-none focus:border-[#1E3A5F] focus:bg-white';
+            inp.addEventListener('keydown', (e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter' && !e.isComposing) {
+                e.preventDefault();
+                commitAnalysisEdit();
+              } else if (e.key === 'Escape') {
+                renderQuestionAnalysis(q, q.type !== '阅读理解');
+              }
+            });
+            row.appendChild(lbl);
+            row.appendChild(inp);
+            optInputs.appendChild(row);
+          });
+        } else {
+          optWrap.classList.add('hidden');
+          optInputs.innerHTML = '';
+        }
+      }
       mainDraftImages = [...(state.editedAnalysisImages[q.id] || [])];
       renderDraftImages(document.getElementById('anaImagePreviews'), mainDraftImages);
-      const hasOverride = Object.prototype.hasOwnProperty.call(state.editedAnalysis, q.id) || (state.editedAnalysisImages[q.id] && state.editedAnalysisImages[q.id].length > 0);
+      const hasOptOverride = !!(state.editedOptionAnalysis[q.id] && Object.keys(state.editedOptionAnalysis[q.id]).length > 0);
+      const hasOverride = Object.prototype.hasOwnProperty.call(state.editedAnalysis, q.id) || hasOptOverride || (state.editedAnalysisImages[q.id] && state.editedAnalysisImages[q.id].length > 0);
       document.getElementById('btnResetAnalysis').classList.toggle('hidden', !hasOverride);
       const ta = document.getElementById('anaEditorTextarea');
       autoGrowTextarea(ta);
@@ -4294,12 +4388,27 @@
       if (!q) return;
       const val = document.getElementById('anaEditorTextarea').value.trim();
       state.editedAnalysis[q.id] = val;
+      const optInputs = document.querySelectorAll('#optAnalysisInputs .opt-ana-input');
+      if (optInputs.length > 0) {
+        const nextOptMap = {};
+        optInputs.forEach(inp => {
+          const t = inp.dataset.optText;
+          const v = inp.value.trim();
+          if (t && v) nextOptMap[t] = v;
+        });
+        if (Object.keys(nextOptMap).length > 0) {
+          state.editedOptionAnalysis[q.id] = nextOptMap;
+        } else {
+          delete state.editedOptionAnalysis[q.id];
+        }
+      }
       if (mainDraftImages.length > 0) {
         state.editedAnalysisImages[q.id] = [...mainDraftImages];
       } else {
         delete state.editedAnalysisImages[q.id];
       }
       saveEditedAnalysis();
+      saveEditedOptionAnalysis();
       saveEditedAnalysisImages();
       maybeAutoSync();
       renderQuestionAnalysis(q, q.type !== '阅读理解');
@@ -4333,8 +4442,10 @@
       const q = state.deck[state.currentIndex];
       if (!q) return;
       delete state.editedAnalysis[q.id];
+      delete state.editedOptionAnalysis[q.id];
       delete state.editedAnalysisImages[q.id];
       saveEditedAnalysis();
+      saveEditedOptionAnalysis();
       saveEditedAnalysisImages();
       maybeAutoSync();
       renderQuestionAnalysis(q, q.type !== '阅读理解');
@@ -4346,6 +4457,7 @@
     });
 
     loadEditedAnalysis();
+    loadEditedOptionAnalysis();
     loadEditedAnalysisImages();
     loadCustomBank();
     loadProgress();

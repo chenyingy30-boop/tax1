@@ -14,12 +14,6 @@
       --border-hairline: #CFD9E6;
       --accent-navy: #1E3A5F;
       --accent-navy-hover: #162D4A;
-      --left-w: 296px;
-      --right-w: 296px;
-    }
-    @media (min-width: 1024px) {
-      .sidebar-left { width: var(--left-w); }
-      .sidebar-right { width: var(--right-w); }
     }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
@@ -168,10 +162,7 @@
   <!-- Main Content (Full-width responsive 3-column on desktop, stacked on mobile) -->
   <main class="flex-1 w-full max-w-[1600px] mx-auto px-4 lg:px-10 py-4 lg:py-5 flex flex-col lg:flex-row lg:items-start gap-4 lg:gap-5">
     <!-- Left Sidebar: Chapter Scope & Type Filter -->
-    <aside id="scopePanel" class="w-full sidebar-left shrink-0 lg:sticky lg:top-[140px] sidebar-surface rounded-2xl p-4 animate-fade-slide flex flex-col gap-3 relative">
-      <div id="leftResizeHandle" title="左右拖拽调整左栏宽度" class="hidden lg:flex absolute top-3 bottom-3 -right-2 w-3 cursor-col-resize items-center justify-center group z-10">
-        <div class="w-1 h-10 rounded-full bg-transparent group-hover:bg-[#1E3A5F]/40 transition"></div>
-      </div>
+    <aside id="scopePanel" class="w-full lg:w-[272px] xl:w-[288px] shrink-0 lg:sticky lg:top-[140px] sidebar-surface rounded-2xl p-4 animate-fade-slide flex flex-col gap-3">
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-semibold text-[#1E293B]">章节与题型筛选</h2>
         <button id="btnCollapseScope" type="button" title="向左收起" class="px-2 py-0.5 text-xs rounded-md border border-[#CBD6E2] bg-[#EEF3F8] text-[#475569] hover:bg-[#E2E9F2] transition flex items-center gap-0.5"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg><span>收起</span></button>
@@ -426,10 +417,7 @@
     </div>
 
     <!-- Right Sidebar: Collapsible Question Card (Grouped by Type + Group Summary + Learning Progress) -->
-    <aside id="questionCardPanel" class="hidden w-full sidebar-right shrink-0 lg:sticky lg:top-[140px] sidebar-surface rounded-2xl p-4 animate-fade-slide flex flex-col gap-3 relative">
-      <div id="rightResizeHandle" title="左右拖拽调整右栏宽度" class="hidden lg:flex absolute top-3 bottom-3 -left-2 w-3 cursor-col-resize items-center justify-center group z-10">
-        <div class="w-1 h-10 rounded-full bg-transparent group-hover:bg-[#1E3A5F]/40 transition"></div>
-      </div>
+    <aside id="questionCardPanel" class="hidden w-full lg:w-[272px] xl:w-[288px] shrink-0 lg:sticky lg:top-[140px] sidebar-surface rounded-2xl p-4 animate-fade-slide flex flex-col gap-3">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5">
           <h2 class="text-sm font-semibold text-[#1E293B]">答题卡</h2>
@@ -4219,60 +4207,7 @@
       });
     })();
 
-    // Resizable Left & Right Sidebars on Desktop
-    (() => {
-      const SIDEBAR_W_KEY = 'tax_law_quiz_sidebar_w_v1';
-      const rootStyle = document.documentElement.style;
-      try {
-        const saved = JSON.parse(localStorage.getItem(SIDEBAR_W_KEY) || 'null');
-        if (saved) {
-          if (saved.left) rootStyle.setProperty('--left-w', Math.max(220, Math.min(480, saved.left)) + 'px');
-          if (saved.right) rootStyle.setProperty('--right-w', Math.max(220, Math.min(480, saved.right)) + 'px');
-        }
-      } catch (e) {}
-
-      let activeSide = null;
-      let startX = 0;
-      let startW = 0;
-
-      document.getElementById('leftResizeHandle')?.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        activeSide = 'left';
-        startX = e.clientX;
-        startW = document.getElementById('scopePanel').getBoundingClientRect().width;
-        document.body.style.cursor = 'col-resize';
-      });
-      document.getElementById('rightResizeHandle')?.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        activeSide = 'right';
-        startX = e.clientX;
-        startW = document.getElementById('questionCardPanel').getBoundingClientRect().width;
-        document.body.style.cursor = 'col-resize';
-      });
-
-      window.addEventListener('mousemove', (e) => {
-        if (!activeSide) return;
-        const dx = e.clientX - startX;
-        if (activeSide === 'left') {
-          const nw = Math.max(220, Math.min(480, Math.round(startW + dx)));
-          rootStyle.setProperty('--left-w', nw + 'px');
-        } else {
-          const nw = Math.max(220, Math.min(480, Math.round(startW - dx)));
-          rootStyle.setProperty('--right-w', nw + 'px');
-        }
-      });
-
-      window.addEventListener('mouseup', () => {
-        if (!activeSide) return;
-        activeSide = null;
-        document.body.style.cursor = '';
-        try {
-          const lw = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--left-w'), 10) || 296;
-          const rw = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--right-w'), 10) || 296;
-          localStorage.setItem(SIDEBAR_W_KEY, JSON.stringify({ left: lw, right: rw }));
-        } catch (e) {}
-      });
-    })();
+    try { localStorage.removeItem('tax_law_quiz_sidebar_w_v1'); } catch (e) {}
 
     // Initialize
     loadFavorites();
